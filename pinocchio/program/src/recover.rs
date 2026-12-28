@@ -155,6 +155,7 @@ pub(crate) fn process_recover_nested(
     let amount = nested_account.base.amount();
     let decimals = nested_mint.base.decimals();
     drop(nested_account_data);
+    drop(nested_mint_data);
 
     let bump_ref = &[bump_seed];
     let seeds = seeds!(

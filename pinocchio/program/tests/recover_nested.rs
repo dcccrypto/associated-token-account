@@ -664,3 +664,59 @@ fn fail_unsupported_token_program() {
         &[Check::err(ProgramError::IncorrectProgramId)],
     );
 }
+
+#[test_case(spl_token_interface::id())]
+#[test_case(spl_token_2022_interface::id())]
+fn success_wallet_is_nested_mint(token_program_id: Address) {
+    let mut harness =
+        AtaTestHarness::new_with_ata_program(&token_program_id, AtaProgram::Pinocchio);
+    let (nested_mint, nested_mint_authority) =
+        harness.create_mint_with_token_program(token_program_id, 0);
+    let wallet = nested_mint;
+    let (owner_mint, _) = harness.create_mint_with_token_program(token_program_id, 0);
+    let owner_ata = harness.create_ata_for_owner_with_token_program(
+        wallet,
+        1_000_000,
+        owner_mint,
+        token_program_id,
+    );
+    let nested_ata = harness.create_ata_for_owner_with_token_program(
+        owner_ata,
+        1_000_000,
+        nested_mint,
+        token_program_id,
+    );
+    harness.mint_tokens_to_with_token_program(
+        nested_mint,
+        nested_mint_authority,
+        nested_ata,
+        token_program_id,
+        TEST_MINT_AMOUNT,
+    );
+    let destination_ata = harness.create_ata_for_owner_with_token_program(
+        wallet,
+        1_000_000,
+        nested_mint,
+        token_program_id,
+    );
+
+    let setup = RecoverNestedSetup {
+        harness,
+        wallet,
+        owner_ata,
+        owner_mint,
+        nested_mint,
+        nested_ata,
+        destination_ata,
+    };
+    let recover_instruction = build_recover_nested_instruction(
+        &setup.wallet,
+        &setup.owner_mint,
+        &setup.nested_mint,
+        &token_program_id,
+        &token_program_id,
+        &[],
+    );
+
+    assert_recover_nested_success(setup, recover_instruction);
+}
